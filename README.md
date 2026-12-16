@@ -43,12 +43,13 @@ Open [localhost:3000](http://localhost:3000) or the local URL printed by Next.js
 | --- | --- | --- |
 | Initial mount | `GET /products?limit=8` | Displays up to eight unique products. |
 | Initial mount, in parallel | `GET /products/categories` | Makes categories outside the first batch selectable. |
-| First request for more products, or selecting a category while the list is partial | `GET /products` | Replaces the partial list with the deduplicated catalogue. |
-| Subsequent scrolling or filtering | None | Uses the catalogue already in memory. |
+| Scrolling or clicking Load more while the list is partial | `GET /products?limit=16`, then `?limit=24`, etc. | Increases the limit by eight until a response is shorter than the requested limit. |
+| Selecting a category while the list is partial | `GET /products` | Replaces the partial list with the deduplicated catalogue. |
+| Scrolling or filtering after the catalogue is complete | None | Uses the catalogue already in memory. |
 
-The service checks the initial response length **before** removing duplicate IDs. This prevents duplicates from prematurely ending pagination. Each fetch effect aborts its request during cleanup and ignores aborted results.
+The service checks the response length **before** removing duplicate IDs. This prevents duplicates from prematurely ending pagination. Each fetch effect aborts its request during cleanup and ignores aborted results.
 
-The listing filters first, then renders `filteredProducts.slice(0, visibleCount)`. Changing or clearing a filter resets the limit to eight. At the top of the page, observation waits for the first scroll so a tall viewport does not immediately load another batch. The observer uses a 100-pixel bottom margin and disconnects during cleanup. The button remains available when the page is too short to scroll.
+The listing filters first, then renders `filteredProducts.slice(0, visibleCount)`. Changing or clearing a filter resets the limit to eight. Each batch waits for a new scroll or a click on the load button. The observer uses a 100-pixel bottom margin and disconnects during cleanup. The button remains available when the page is too short to scroll.
 
 ## Configuring rich content
 
@@ -102,7 +103,7 @@ OpenAI Codex assisted with planning, implementation, PR review, debugging and do
 
 ## Known limitations
 
-- Fake Store returned the first page again for both `offset` and `page` queries during testing. The full catalogue request therefore downloads the first batch again and keeps the catalogue in memory.
+- Fake Store returned the first page again for both `offset` and `page` queries during testing. Increasing the limit downloads earlier products again. An exact multiple of eight requires one more request to detect the end.
 - If the category request fails, the dropdown falls back to categories in loaded products. Some options may be missing until the full catalogue arrives.
 - The service checks the response array but does not validate every product field. Malformed records, including missing ratings, can cause rendering errors.
 

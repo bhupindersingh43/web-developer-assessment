@@ -12,6 +12,7 @@ const BATCH_SIZE = 8;
 export default function ProductListing() {
   const [products, setProducts] = useState<Product[]>([]);
   const [phase, setPhase] = useState<"initial" | "partial" | "loadingMore" | "complete">("initial");
+  const [limit, setLimit] = useState<number | undefined>(BATCH_SIZE);
   const [failed, setFailed] = useState(false);
   const [options, setOptions] = useState<string[]>([]);
   const [category, setCategory] = useState("");
@@ -33,10 +34,8 @@ export default function ProductListing() {
     if (failed || (phase !== "initial" && phase !== "loadingMore")) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const initial = phase === "initial";
-
-    // Fake Store ignores offset/page. The second response includes the first batch.
-    fetchProducts(signal, initial ? BATCH_SIZE : undefined)
+    // Fake Store ignores offsets, so each larger limit includes earlier products.
+    fetchProducts(signal, limit)
       .then(({ items, hasMore }) => {
         if (signal.aborted) return;
         setProducts(items);
@@ -47,7 +46,7 @@ export default function ProductListing() {
       });
 
     return () => controller.abort();
-  }, [phase, failed]);
+  }, [phase, failed, limit]);
 
   const names = products.map((product) => product.category);
   const categories = [...new Set(phase === "complete" ? names : [...options, ...names])].sort();
@@ -57,8 +56,12 @@ export default function ProductListing() {
   const visible = filteredProducts.slice(0, visibleCount);
   const hasMore = phase === "partial" || visible.length < filteredProducts.length;
   function loadMore() {
-    if (phase === "partial") setPhase("loadingMore");
-    setVisibleCount((count) => count + BATCH_SIZE);
+    if (!hasMore) return;
+    if (phase === "partial") {
+      setLimit((previous) => (previous ?? 0) + BATCH_SIZE);
+      setPhase("loadingMore");
+    }
+    setVisibleCount(visibleCount + BATCH_SIZE);
   }
   const sentinelRef = useInfiniteScroll(hasMore ? visibleCount : 0, loadMore);
 
@@ -73,7 +76,11 @@ export default function ProductListing() {
           onChange={(value) => {
             setVisibleCount(BATCH_SIZE);
             setCategory(value);
-            if (value && phase === "partial") setPhase("loadingMore");
+            if (value && phase !== "complete") {
+              // A category may have matches beyond the current prefix.
+              setLimit(undefined);
+              setPhase("loadingMore");
+            }
           }}
           visibleCount={visible.length}
           count={phase === "complete" ? filteredProducts.length : undefined}

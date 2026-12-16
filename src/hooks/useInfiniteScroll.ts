@@ -18,10 +18,9 @@ export function useInfiniteScroll(batch: number, onLoadMore: () => void) {
       { rootMargin: "0px 0px 100px 0px" },
     );
 
-    // A tall viewport can already contain the button before the first scroll.
+    // Require a new scroll for each batch, even if the button stays in view.
     const observe = () => observer.observe(sentinel);
-    if (window.scrollY > 0) observe();
-    else window.addEventListener("scroll", observe, { once: true, passive: true });
+    window.addEventListener("scroll", observe, { once: true, passive: true });
     return () => {
       active = false;
       window.removeEventListener("scroll", observe);
